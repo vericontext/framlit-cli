@@ -49,10 +49,8 @@ export function formatOutput(
 
 export function formatError(message: string, mode: OutputMode, code?: ErrorCode, details?: unknown): string {
   if (mode === 'json') {
-    const error = details !== undefined
-      ? { code: code ?? 'API_ERROR', message, details }
-      : { code: code ?? 'API_ERROR', message };
-    return JSON.stringify({ error }, null, 2);
+    // JSON.stringify drops `details` when it is undefined.
+    return JSON.stringify({ error: { code: code ?? 'API_ERROR', message, details } }, null, 2);
   }
   return `Error: ${message}`;
 }
