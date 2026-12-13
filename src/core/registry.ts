@@ -52,7 +52,7 @@ Supports: logo animations, product demos, social media content, data visualizati
 When the user mentions "product" / "showcase" / "ad" but does not have a product photo, set imageGen.enabled = true so the agent calls generate_product_image first instead of hallucinating an image URL or painting a CSS placeholder.`,
     schema: schemas.generateCodeSchema,
     handler: (c, a) => handlers.handleGenerateCode(c, a as z.infer<typeof schemas.generateCodeSchema>),
-    credits: 1, // base cost; +3 (flux) or +12 (gpt-image-2) when imageGen.enabled — see description
+    credits: 1, // base cost; +3 (flux) or +12 (gpt-image-2) when imageGen.enabled - see description
     category: 'generate',
   },
   {
@@ -281,7 +281,7 @@ Returns the new projectId, audio URL, storyboard scenes, and generated TSX.`,
   {
     name: 'framlit_get_narration_cap',
     description:
-      'Get current month narrated-ad usage and remaining cap. Free, instant — useful as a pre-flight before spending credits.',
+      'Get current month narrated-ad usage and remaining cap. Free, instant - useful as a pre-flight before spending credits.',
     schema: schemas.narrationCapSchema,
     handler: (c) => handlers.handleGetNarrationCap(c),
     credits: 0,

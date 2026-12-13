@@ -1,5 +1,5 @@
 /**
- * `framlit scene` — the open format: describe a video as JSON, get an
+ * `framlit scene` - the open format: describe a video as JSON, get an
  * editable Framlit project.
  *
  * Subcommands:

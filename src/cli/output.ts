@@ -19,11 +19,11 @@ export function detectOutputMode(explicit?: string): OutputMode {
 }
 
 export interface FormatOptions {
-  /** Comma-separated dot-paths — applied to data before serialization. JSON mode only. */
+  /** Comma-separated dot-paths - applied to data before serialization. JSON mode only. */
   fields?: string;
 }
 
-// Process-level defaults — set once in main() so individual commands don't
+// Process-level defaults - set once in main() so individual commands don't
 // have to plumb --fields through every formatOutput call site. CLI is a
 // single-shot process per invocation, so a module-level singleton is safe.
 let defaults: FormatOptions = {};

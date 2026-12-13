@@ -105,13 +105,13 @@ function exitInvalidArg(message: string, outputMode: ReturnType<typeof detectOut
 }
 
 function printHelp(): void {
-  console.log(`Framlit CLI v${VERSION} — AI-powered video generation
+  console.log(`Framlit CLI v${VERSION} - AI-powered video generation
 
 USAGE
   framlit <command> [options]
 
 COMMANDS
-  login                    Authorize this machine — opens browser
+  login                    Authorize this machine - opens browser
   whoami                   Show the current account + credits
   logout                   Remove the saved API key
   generate <prompt>        Generate Remotion video code from text
@@ -593,7 +593,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
       height: { type: 'string' },
       rotation: { type: 'string' },
 
-      // generate — AI image gen (#110 part E, v0.9.0)
+      // generate - AI image gen (#110 part E, v0.9.0)
       'image-gen': { type: 'boolean' },
       'image-gen-model': { type: 'string' },
     },

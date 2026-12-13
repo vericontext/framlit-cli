@@ -1,5 +1,5 @@
 /**
- * `framlit whoami` — show the currently-authenticated account.
+ * `framlit whoami` - show the currently-authenticated account.
  *
  * Resolves the API key the same way the rest of the CLI does
  * (env var wins over saved config), then calls `/api/mcp/user` for

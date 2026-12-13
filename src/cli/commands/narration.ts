@@ -1,5 +1,5 @@
 /**
- * `framlit narration` — narrated-ad pipeline (script + voiceover + sync codegen).
+ * `framlit narration` - narrated-ad pipeline (script + voiceover + sync codegen).
  *
  * Subcommands:
  *   framlit narration generate "<brief>" [--target 20] [--voice rachel] [--lang en|ko]
@@ -10,7 +10,7 @@
  *   framlit narration stages <projectId> [--format json|md]
  *
  * Editor Pro and Studio only. `generate` costs 3 credits + 1 monthly slot. ~90-180s wall time
- * — be patient or pipe stderr to a log.
+ * - be patient or pipe stderr to a log.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -103,7 +103,7 @@ export async function cmdNarration(
         };
       }
 
-      // Validate the resolved payload regardless of input source — agents
+      // Validate the resolved payload regardless of input source - agents
       // sending malformed --json get the same errors as humans.
       if (typeof payload.brief !== 'string') {
         exitInvalidArg('brief is required and must be a string', outputFlag);

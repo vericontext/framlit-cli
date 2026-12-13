@@ -31,7 +31,7 @@ export class ValidationError extends Error {
 export function rejectControlChars(value: string, fieldName: string): void {
   if (CONTROL_CHAR_RE.test(value)) {
     throw new ValidationError(
-      `${fieldName} contains control characters — rejected for safety`
+      `${fieldName} contains control characters - rejected for safety`
     );
   }
 }
@@ -61,7 +61,7 @@ export function validateSafePath(filePath: string, fieldName: string): void {
   rejectControlChars(filePath, fieldName);
   if (PATH_TRAVERSAL_RE.test(filePath)) {
     throw new ValidationError(
-      `${fieldName} contains path traversal (../) — rejected for safety`
+      `${fieldName} contains path traversal (../) - rejected for safety`
     );
   }
 }
@@ -79,7 +79,7 @@ export function validateTextInput(value: string, fieldName: string, maxLength = 
   }
 }
 
-// Common prompt-injection markers. Conservative — these are known patterns,
+// Common prompt-injection markers. Conservative - these are known patterns,
 // not a complete defense. Matches case-insensitively, line-anchored where
 // it makes sense to avoid false positives in legitimate prose.
 const INJECTION_PATTERNS: ReadonlyArray<RegExp> = [
@@ -92,7 +92,7 @@ const INJECTION_PATTERNS: ReadonlyArray<RegExp> = [
 
 /**
  * Strip lines matching known prompt-injection patterns from untrusted text.
- * Opt-in via `--sanitize` — agents should call this before passing
+ * Opt-in via `--sanitize` - agents should call this before passing
  * user-supplied / web-scraped strings into prompts (`brief`, `prompt`,
  * `instruction`).
  *

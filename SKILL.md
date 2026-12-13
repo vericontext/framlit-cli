@@ -11,7 +11,7 @@ description: Rules and patterns for using the framlit CLI / MCP server to genera
 
 framlit is an AI video-ad generator for e-commerce. You'll use it to turn a
 prompt or a JSON scene into MP4s rendered on AWS Lambda. Same package
-ships both the `framlit` CLI and `framlit-mcp` server — pick whichever
+ships both the `framlit` CLI and `framlit-mcp` server - pick whichever
 surface your harness wires up.
 
 ## Invariants
@@ -38,7 +38,7 @@ surface your harness wires up.
 ## Auth
 
 ```bash
-export FRAMLIT_API_KEY=fml_xxx     # preferred for agents — overrides login
+export FRAMLIT_API_KEY=fml_xxx     # preferred for agents - overrides login
 framlit whoami                     # confirms key + plan + credits
 ```
 
@@ -90,7 +90,7 @@ framlit generate --json '{"prompt":"...","imageGen":{"enabled":true,"model":"flu
 Default to `flux-schnell` unless the user asks for photorealism or has
 already mentioned a reference photo. The generated image is saved to the
 user's `workspace-assets` Supabase bucket and lands inside `<Img src=...>`
-in the returned code automatically — no extra step.
+in the returned code automatically - no extra step.
 
 ### 2. Narrated ad (Pro, 3 cr, ~90-180s wall time)
 
@@ -207,7 +207,7 @@ framlit schema framlit_generate_code   # one tool's input schema
 ```
 
 If you don't know what arg a tool takes, `framlit schema <name>` is the
-authoritative answer — not `--help`, not training data, not this file.
+authoritative answer - not `--help`, not training data, not this file.
 
 ## Output / error contract
 
@@ -230,7 +230,7 @@ Common error codes you should expect to handle:
 | `VALIDATION_ERROR` (exit 2) | Bad input caught before any request: wrong type, traversal, control char, ID format (the same code from the server exits 4) | Re-read schema, fix payload |
 | `INVALID_ARGUMENT` (exit 2) | Missing required arg, bad enum | Same |
 | `AUTH_REQUIRED` (exit 3) | No key / expired session | Ask user to set `FRAMLIT_API_KEY` or `framlit login` (the MCP server reads both) |
-| `INSUFFICIENT_CREDITS` (exit 4) | Out of credits | Don't retry — point user at upgrade |
+| `INSUFFICIENT_CREDITS` (exit 4) | Out of credits | Don't retry - point user at upgrade |
 | `RATE_LIMITED` (exit 4) | Too many requests | Backoff, then retry |
 | `API_ERROR` (exit 4) | Server / network issue | Retry once with backoff; surface to user if it persists |
 | `REVISION_CONFLICT` (exit 5) | The project changed since you read it; `details.currentRevision` is its revision | Re-read it, rebuild the operations, retry at that revision |
@@ -243,9 +243,9 @@ Any other server code is passed through as `error.code` with exit 4.
 
 ## Anti-patterns
 
-- ❌ Hardcoding credit costs — they change. Read `framlit schema`.
+- ❌ Hardcoding credit costs - they change. Read `framlit schema`.
 - ❌ Polling render status without `--poll` (you'll burn cycles).
-- ❌ Running `generate` in a retry loop — every attempt costs 1 credit.
+- ❌ Running `generate` in a retry loop - every attempt costs 1 credit.
 - ❌ Building payloads with shell string interpolation that contains user
   input. Pipe through `jq -n` instead, or use `--json-file`.
 - ❌ Treating text-mode output as parseable. It isn't.
@@ -253,6 +253,6 @@ Any other server code is passed through as `error.code` with exit 4.
 ## When to escalate to the user
 
 - A `generate` / `modify` request returns code that doesn't match the brief.
-  Don't loop more than once — surface the brief mismatch.
+  Don't loop more than once - surface the brief mismatch.
 - Any Pro-gated call (`narration`, full `brand set`) when
   `framlit whoami` shows `plan: hobby`. Don't try, you'll get 403.

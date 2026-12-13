@@ -36,7 +36,7 @@ export function getConfigPath(): string {
 }
 
 /**
- * Read the config file. Returns null if missing or unparseable —
+ * Read the config file. Returns null if missing or unparseable -
  * callers treat that identically.
  */
 export function loadConfig(): CliConfig | null {

@@ -7,15 +7,15 @@ Pair with [SKILL.md](./SKILL.md) (rules + happy paths) and
 ## Overview
 
 `framlit` is a thin client over the closed framlit.app HTTP API
-(`/api/mcp/*`). All business logic — codegen, render orchestration, billing
-— lives upstream. This package's job is to:
+(`/api/mcp/*`). All business logic (codegen, render orchestration, billing)
+lives upstream. This package's job is to:
 
 1. Validate inputs (path traversal, control chars, resource ID format)
 2. Marshal CLI flags / `--json` payload → tool schema
 3. Stream long-running responses as NDJSON
 4. Map HTTP errors to deterministic exit codes (by the server's error code, through `describeError` in `api/errors.ts`)
 
-The CLI and MCP server share `core/registry.ts` — same Zod schemas, same
+The CLI and MCP server share `core/registry.ts` - same Zod schemas, same
 handlers, same credits. Any tool added to one surface appears in the other.
 
 ## Vocabulary
@@ -139,7 +139,7 @@ Input validation is enforced at the CLI boundary and re-enforced upstream:
 For the agent runtime: when a user prompt contains untrusted text (e.g.
 content fetched from a URL), pass it through `--json-file` rather than
 shell-interpolating into `--json '...'`. There is no built-in `--sanitize`
-yet (planned — see roadmap).
+yet (planned - see roadmap).
 
 ## Long-running operations
 
@@ -158,7 +158,7 @@ deployment ceilings are 300s (Pro plan).
 This repo is the client. The actual codegen, voice synthesis, render
 orchestration, and billing live in the closed `framlit` Next.js repo at
 `/api/mcp/*`. If a tool returns unexpected data or a 5xx, the issue is
-almost always upstream — the CLI just relays.
+almost always upstream - the CLI just relays.
 
 For schema bugs (CLI accepted bad input that upstream rejected, or vice
 versa), file an issue at https://github.com/vericontext/framlit-cli.
@@ -167,5 +167,5 @@ versa), file an issue at https://github.com/vericontext/framlit-cli.
 
 Semver. Current: see `framlit version` or `package.json`. Tool registry is
 stable across minor versions; breaking changes (renamed tools, changed
-required fields) bump the major. New tools may appear in any minor — check
+required fields) bump the major. New tools may appear in any minor - check
 `framlit schema | jq 'length'` if you cache the registry.
