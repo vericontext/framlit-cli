@@ -547,7 +547,8 @@ async function main(): Promise<void> {
         break;
       case 'mcp': {
         // Start the MCP server — dynamic import to avoid loading MCP deps for CLI commands
-        await import('../mcp/server.js');
+        const { startMcpServer } = await import('../mcp/server.js');
+        await startMcpServer();
         break;
       }
       case 'version':
