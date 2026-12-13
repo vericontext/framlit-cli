@@ -11,7 +11,17 @@
  *   framlit projects list [--output json|text]
  *   framlit projects get <id>
  *   framlit projects create <name> --code <code|file> [--format landscape|portrait|square] [--dry-run]
- *   framlit projects update <id> [--name <name>] [--code <code|file>] [--dry-run]
+ *   framlit projects update <id> [--name <name>] [--code <code|file>] [--expected-revision <n>] [--dry-run]
+ *   framlit projects inspect <id>
+ *   framlit projects validate <id>
+ *   framlit projects history <id> [--limit <1-100>] [--offset <n>]
+ *   framlit projects undo <id> [--expected-revision <n>] [--dry-run]
+ *   framlit node list <projectId>
+ *   framlit node update <projectId> <nodeId> [--x <n>] [--y <n>] [--width <n>] [--height <n>] [--rotation <deg>] [--expected-revision <n>] [--dry-run]
+ *   framlit ops apply <projectId> --file <ops.json> | --json '<ops>' | --json - [--expected-revision <n>] [--dry-run]
+ *   framlit still <projectId> --frames 0,30,60 [--dry-run]
+ *   framlit scene create --file <scene.json> [--name <name>] [--project <id>] [--expected-revision <n>] [--dry-run]
+ *   framlit scene get <projectId>
  *   framlit render <projectId> [--dry-run]
  *   framlit render status <renderId> [--poll] [--output json|text]
  *   framlit templates [--category <cat>] [--official]
@@ -21,6 +31,8 @@
  *   framlit mcp
  *   framlit version
  *   framlit help
+ *
+ * Negative numbers need the `=` form: --x=-10.
  */
 
 import { parseArgs } from 'node:util';
@@ -30,8 +42,15 @@ import { TOOL_REGISTRY, getToolByName, zodToJsonSchema } from '../core/registry.
 import * as handlers from '../core/handlers.js';
 import { detectOutputMode, formatOutput, formatError, writeNdjsonLine, setOutputDefaults } from './output.js';
 import { EXIT, exitCodeForError } from './exit-codes.js';
-import type { ErrorCode } from './exit-codes.js';
-import { ValidationError, sanitizeUntrustedText, validateResourceId, validateTextInput, validateSafePath } from './validation.js';
+import { describeError } from '../api/errors.js';
+import {
+  ValidationError,
+  parseNonNegativeInt,
+  sanitizeUntrustedText,
+  validateResourceId,
+  validateTextInput,
+  validateSafePath,
+} from './validation.js';
 import { loadConfig } from './config.js';
 import { cmdLogin } from './commands/login.js';
 import { cmdWhoami } from './commands/whoami.js';
@@ -39,6 +58,9 @@ import { cmdLogout } from './commands/logout.js';
 import { cmdNarration } from './commands/narration.js';
 import { cmdBrand } from './commands/brand.js';
 import { cmdScene } from './commands/scene.js';
+import { cmdNode } from './commands/node.js';
+import { CLI_CLIENT_NAME, cmdOps, expectedRevisionFlag } from './commands/ops.js';
+import { cmdStill } from './commands/still.js';
 import { VERSION } from '../version.js';
 
 // ---------------------------------------------------------------------------
@@ -97,7 +119,20 @@ COMMANDS
   projects list            List your projects
   projects get <id>        Get project details
   projects create <name>   Create a new project
-  projects update <id>     Update a project
+  projects update <id>     Update a project [--expected-revision N with --code]
+  projects inspect <id>    Read the project as a document at its revision
+  projects validate <id>   Check the document rules and the stored code
+  projects history <id>    Applied batches, newest first [--limit 1-100] [--offset N]
+  projects undo <id>       Undo the newest batch [--expected-revision N]
+  node list <projectId>    List nodes: id, kind, frame range, capabilities, locks
+  node update <projectId> <nodeId>
+                           Move, resize or rotate one node
+                           [--x N] [--y N] [--width N] [--height N] [--rotation DEG]
+  ops apply <projectId>    Apply typed operations: --file <ops.json>, --json '<ops>' or --json -
+                           (--dry-run asks the server and writes nothing)
+  still <projectId> --frames 0,30,60
+                           Render 1 to 4 frames as still images (costs a render,
+                           watermarked on the free plan)
   render <projectId>       Start video rendering
   render status <id>       Check render status
   templates                Browse video templates
@@ -108,7 +143,7 @@ COMMANDS
   narration stages <id>          Inspect script + audio + storyboard + code
   brand get                      Get effective brand DNA
   brand set --json '<payload>'   Upsert your brand profile
-  scene create --file <scene.json> [--name] [--project <id>]
+  scene create --file <scene.json> [--name] [--project <id>] [--expected-revision N]
                                  Compile a Framlit Scene v1 into an editable project (0 cr)
   scene get <projectId>          Read a project back as a scene, with editor edits
   schema [tool-name]       Show tool schemas (agent discovery)
@@ -120,6 +155,11 @@ GLOBAL OPTIONS
   --output json|text       Output format (auto: JSON when piped)
   --json '{"key":"val"}'   Raw JSON input (bypass arg parsing)
   --dry-run                Preview request without executing
+  --expected-revision N    The revision you read (projects inspect); another
+                           revision fails with exit 5. node update and ops apply
+                           read the current revision when it is absent.
+
+Negative numbers need the = form: --x=-10
 
 EXIT CODES
   0  Success
@@ -127,6 +167,7 @@ EXIT CODES
   2  Invalid arguments / validation error
   3  Authentication required (missing API key)
   4  API error (server-side failure)
+  5  Revision conflict (re-read and retry)
 
 EXAMPLES
   framlit generate "Logo animation with rotating 3D text"
@@ -249,12 +290,14 @@ async function cmdProjects(positionals: string[], options: Record<string, unknow
   const outputMode = detectOutputMode(options.output as string | undefined);
   const sub = positionals[0];
 
-  const client = new FramlitClient(getApiKey());
+  // Created on first use, so input is validated before a key is needed.
+  let lazyClient: FramlitClient | undefined;
+  const client = (): FramlitClient => (lazyClient ??= new FramlitClient(getApiKey()));
 
   switch (sub) {
     case 'list':
     case undefined: {
-      const result = await handlers.handleListProjects(client);
+      const result = await handlers.handleListProjects(client());
       console.log(formatOutput(result.data, result.message, outputMode));
       break;
     }
@@ -263,7 +306,7 @@ async function cmdProjects(positionals: string[], options: Record<string, unknow
       const id = positionals[1];
       if (!id) exitInvalidArg('Project ID required', outputMode);
       validateResourceId(id, 'projectId');
-      const result = await handlers.handleGetProject(client, { projectId: id });
+      const result = await handlers.handleGetProject(client(), { projectId: id });
       console.log(formatOutput(result.data, result.message, outputMode));
       break;
     }
@@ -281,7 +324,7 @@ async function cmdProjects(positionals: string[], options: Record<string, unknow
         return;
       }
 
-      const result = await handlers.handleCreateProject(client, { name, code, format });
+      const result = await handlers.handleCreateProject(client(), { name, code, format });
       console.log(formatOutput(result.data, result.message, outputMode));
       break;
     }
@@ -294,13 +337,75 @@ async function cmdProjects(positionals: string[], options: Record<string, unknow
       const name = options.name as string | undefined;
       if (name) validateTextInput(name, 'project name', 200);
       const code = options.code ? resolveCodeValue(options.code as string) : undefined;
+      const expectedRevision = expectedRevisionFlag(options);
 
       if (options['dry-run']) {
-        console.log(formatOutput({ projectId: id, name, hasCode: !!code }, `[dry-run] Would update project: ${id}`, outputMode));
+        console.log(formatOutput({ projectId: id, name, hasCode: !!code, expectedRevision }, `[dry-run] Would update project: ${id}`, outputMode));
         return;
       }
 
-      const result = await handlers.handleUpdateProject(client, { projectId: id, name, code });
+      const result = await handlers.handleUpdateProject(client(), {
+        projectId: id,
+        name,
+        code,
+        ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+      });
+      console.log(formatOutput(result.data, result.message, outputMode));
+      break;
+    }
+
+    case 'inspect': {
+      const id = positionals[1];
+      if (!id) exitInvalidArg('Project ID required. Usage: framlit projects inspect <id>', outputMode);
+      validateResourceId(id, 'projectId');
+      const result = await handlers.handleGetDocument(client(), { projectId: id });
+      console.log(formatOutput(result.data, result.message, outputMode));
+      break;
+    }
+
+    case 'validate': {
+      const id = positionals[1];
+      if (!id) exitInvalidArg('Project ID required. Usage: framlit projects validate <id>', outputMode);
+      validateResourceId(id, 'projectId');
+      const result = await handlers.handleValidateProject(client(), { projectId: id });
+      console.log(formatOutput(result.data, result.message, outputMode));
+      break;
+    }
+
+    case 'history': {
+      const id = positionals[1];
+      if (!id) exitInvalidArg('Project ID required. Usage: framlit projects history <id> [--limit N] [--offset N]', outputMode);
+      validateResourceId(id, 'projectId');
+      const limit = options.limit !== undefined ? parseNonNegativeInt(options.limit, '--limit') : undefined;
+      if (limit !== undefined && (limit < 1 || limit > 100)) {
+        throw new ValidationError(`--limit must be between 1 and 100 (got ${limit})`);
+      }
+      const offset = options.offset !== undefined ? parseNonNegativeInt(options.offset, '--offset') : undefined;
+      const result = await handlers.handleGetHistory(client(), {
+        projectId: id,
+        ...(limit !== undefined ? { limit } : {}),
+        ...(offset !== undefined ? { offset } : {}),
+      });
+      console.log(formatOutput(result.data, result.message, outputMode));
+      break;
+    }
+
+    case 'undo': {
+      const id = positionals[1];
+      if (!id) exitInvalidArg('Project ID required. Usage: framlit projects undo <id> [--expected-revision N]', outputMode);
+      validateResourceId(id, 'projectId');
+      const expectedRevision = expectedRevisionFlag(options);
+
+      if (options['dry-run']) {
+        console.log(formatOutput({ projectId: id, expectedRevision }, `[dry-run] Would undo the newest batch of project: ${id}`, outputMode));
+        return;
+      }
+
+      const result = await handlers.handleUndoOperations(
+        client(),
+        { projectId: id, ...(expectedRevision !== undefined ? { expectedRevision } : {}) },
+        CLI_CLIENT_NAME,
+      );
       console.log(formatOutput(result.data, result.message, outputMode));
       break;
     }
@@ -431,8 +536,9 @@ function cmdSchema(positionals: string[], options: Record<string, unknown>): voi
 // Main
 // ---------------------------------------------------------------------------
 
-async function main(): Promise<void> {
+export async function main(argv: string[] = process.argv.slice(2)): Promise<void> {
   const { values, positionals } = parseArgs({
+    args: argv,
     allowPositionals: true,
     strict: false,
     options: {
@@ -475,6 +581,17 @@ async function main(): Promise<void> {
 
       // mcp
       services: { type: 'string' },
+
+      // typed operations (projects history / undo / update, scene create, node, ops, still)
+      'expected-revision': { type: 'string' },
+      limit: { type: 'string' },
+      offset: { type: 'string' },
+      frames: { type: 'string' },
+      x: { type: 'string' },
+      y: { type: 'string' },
+      width: { type: 'string' },
+      height: { type: 'string' },
+      rotation: { type: 'string' },
 
       // generate — AI image gen (#110 part E, v0.9.0)
       'image-gen': { type: 'boolean' },
@@ -542,11 +659,20 @@ async function main(): Promise<void> {
       case 'scene':
         await cmdScene(rest, values, getApiKey);
         break;
+      case 'node':
+        await cmdNode(rest, values, getApiKey);
+        break;
+      case 'ops':
+        await cmdOps(rest, values, getApiKey);
+        break;
+      case 'still':
+        await cmdStill(rest, values, getApiKey);
+        break;
       case 'schema':
         cmdSchema(rest, values);
         break;
       case 'mcp': {
-        // Start the MCP server — dynamic import to avoid loading MCP deps for CLI commands
+        // Start the MCP server - dynamic import to avoid loading MCP deps for CLI commands
         const { startMcpServer } = await import('../mcp/server.js');
         await startMcpServer();
         break;
@@ -564,16 +690,19 @@ async function main(): Promise<void> {
       console.error(formatError(error.message, mode, 'VALIDATION_ERROR'));
       process.exit(EXIT.INVALID_ARGS);
     }
-    const msg = error instanceof Error ? error.message : 'Unknown error';
-    // Detect specific API error codes from message
-    let code: ErrorCode = 'API_ERROR';
-    if (msg.includes('Invalid or revoked API key')) code = 'AUTH_REQUIRED';
-    else if (msg.includes('Insufficient credits')) code = 'INSUFFICIENT_CREDITS';
-    else if (msg.includes('not found')) code = 'NOT_FOUND';
-    else if (msg.includes('rate limit') || msg.includes('429')) code = 'RATE_LIMITED';
-    console.error(formatError(msg, mode, code));
+    // JSON.parse of user input (--json, a scene); the client never lets one through.
+    if (error instanceof SyntaxError) {
+      console.error(formatError(`Input is not valid JSON: ${error.message}`, mode, 'INVALID_ARGUMENT'));
+      process.exit(EXIT.INVALID_ARGS);
+    }
+    // Classified by the typed error's status and code, never by message text.
+    const { code, message, details } = describeError(error);
+    console.error(formatError(message, mode, code, details));
     process.exit(exitCodeForError(code));
   }
 }
 
-main();
+// Run only as the `framlit` binary; tests import main() without running it.
+if (require.main === module) {
+  main();
+}

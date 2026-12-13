@@ -47,9 +47,12 @@ export function formatOutput(
   return message;
 }
 
-export function formatError(message: string, mode: OutputMode, code?: ErrorCode): string {
+export function formatError(message: string, mode: OutputMode, code?: ErrorCode, details?: unknown): string {
   if (mode === 'json') {
-    return JSON.stringify({ error: { code: code ?? 'API_ERROR', message } }, null, 2);
+    const error = details !== undefined
+      ? { code: code ?? 'API_ERROR', message, details }
+      : { code: code ?? 'API_ERROR', message };
+    return JSON.stringify({ error }, null, 2);
   }
   return `Error: ${message}`;
 }

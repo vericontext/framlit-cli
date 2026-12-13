@@ -10,12 +10,15 @@ export const EXIT = {
   INVALID_ARGS: 2,
   AUTH_REQUIRED: 3,
   API_ERROR: 4,
+  REVISION_CONFLICT: 5,
 } as const;
 
 export type ExitCode = typeof EXIT[keyof typeof EXIT];
 
 /**
- * Error code strings for structured JSON error responses.
+ * Error code strings for structured JSON error responses. The named codes
+ * are the ones the CLI produces itself; any other server code (for example
+ * NOTHING_TO_UNDO) passes through unchanged.
  */
 export type ErrorCode =
   | 'INVALID_ARGUMENT'
@@ -25,7 +28,9 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'API_ERROR'
   | 'UNKNOWN_COMMAND'
-  | 'VALIDATION_ERROR';
+  | 'VALIDATION_ERROR'
+  | 'REVISION_CONFLICT'
+  | (string & {});
 
 /**
  * Map error code to exit code.
@@ -39,6 +44,8 @@ export function exitCodeForError(code: ErrorCode): ExitCode {
       return EXIT.AUTH_REQUIRED;
     case 'UNKNOWN_COMMAND':
       return EXIT.INVALID_ARGS;
+    case 'REVISION_CONFLICT':
+      return EXIT.REVISION_CONFLICT;
     default:
       return EXIT.API_ERROR;
   }

@@ -3,7 +3,7 @@
  * editable Framlit project.
  *
  * Subcommands:
- *   framlit scene create --file <scene.json> | --json '<scene>' | --json -  [--name <name>] [--project <id>]
+ *   framlit scene create --file <scene.json> | --json '<scene>' | --json -  [--name <name>] [--project <id>] [--expected-revision <n>]
  *   framlit scene get <projectId>
  *
  * Schema: https://framlit.app/schemas/framlit-scene.v1.json
@@ -14,7 +14,7 @@ import { FramlitClient } from '../../api/client.js';
 import * as handlers from '../../core/handlers.js';
 import { detectOutputMode, formatOutput, formatError } from '../output.js';
 import { EXIT } from '../exit-codes.js';
-import { validateResourceId, validateSafePath, validateTextInput } from '../validation.js';
+import { parseNonNegativeInt, validateResourceId, validateSafePath, validateTextInput } from '../validation.js';
 
 function exitInvalidArg(message: string, output?: string): never {
   console.error(formatError(message, detectOutputMode(output), 'INVALID_ARGUMENT'));
@@ -46,12 +46,15 @@ export async function cmdScene(
       if (name) validateTextInput(name, '--name');
       const projectId = options.project ? String(options.project) : undefined;
       if (projectId) validateResourceId(projectId, '--project');
+      const expectedRevision = options['expected-revision'] !== undefined
+        ? parseNonNegativeInt(options['expected-revision'], '--expected-revision')
+        : undefined;
 
       if (options['dry-run']) {
-        console.log(formatOutput({ scene: JSON.parse(scene), name, projectId }, '[dry-run] would POST /api/mcp/scenes', mode));
+        console.log(formatOutput({ scene: JSON.parse(scene), name, projectId, expectedRevision }, '[dry-run] would POST /api/mcp/scenes', mode));
         return;
       }
-      const result = await handlers.handleCreateScene(new FramlitClient(getApiKey()), { scene, name, projectId });
+      const result = await handlers.handleCreateScene(new FramlitClient(getApiKey()), { scene, name, projectId, expectedRevision });
       console.log(formatOutput(result.data, result.message, mode));
       return;
     }

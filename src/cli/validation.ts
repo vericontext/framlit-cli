@@ -110,3 +110,35 @@ export function sanitizeUntrustedText(input: string): { value: string; removed: 
   }
   return { value: cleanedLines.join('\n').trim(), removed };
 }
+
+/**
+ * Parse a flag value as a non-negative integer (a revision, a frame, a
+ * limit). Accepts only digits, so "1.5", "-1", "1e3" and a flag given
+ * without a value are refused.
+ */
+export function parseNonNegativeInt(value: unknown, flag: string): number {
+  if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) {
+    throw new ValidationError(`${flag} must be a non-negative integer (got ${describeFlagValue(value)})`);
+  }
+  const parsed = Number(value.trim());
+  if (!Number.isSafeInteger(parsed)) {
+    throw new ValidationError(`${flag} is too large (got ${describeFlagValue(value)})`);
+  }
+  return parsed;
+}
+
+/**
+ * Parse a flag value as a finite number (a position, a size, an angle).
+ * Negative values need the `=` form on the command line (`--x=-10`).
+ */
+export function parseFiniteNumber(value: unknown, flag: string): number {
+  const parsed = typeof value === 'string' && value.trim() !== '' ? Number(value.trim()) : NaN;
+  if (!Number.isFinite(parsed)) {
+    throw new ValidationError(`${flag} must be a finite number (got ${describeFlagValue(value)})`);
+  }
+  return parsed;
+}
+
+function describeFlagValue(value: unknown): string {
+  return typeof value === 'string' ? JSON.stringify(value) : 'no value';
+}
