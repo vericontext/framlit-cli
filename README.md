@@ -63,6 +63,17 @@ framlit projects get <id>
 framlit projects create "My Video" --code ./video.tsx
 framlit projects update <id> --name "New Name"
 
+# Edit a project with typed operations (v0.13+, 0 credits)
+framlit projects inspect <id>                     # the document and its revision
+framlit node list <projectId>                     # nodes, capabilities, locks; no code
+framlit ops apply <projectId> --file ops.json --expected-revision 7 --dry-run
+framlit ops apply <projectId> --file ops.json --expected-revision 7
+framlit node update <projectId> <nodeId> --x=-10 --width 900
+framlit projects validate <id>
+framlit projects history <id> --limit 2 --offset 0
+framlit projects undo <id> --expected-revision 8
+framlit still <projectId> --frames 0,30,60        # 1 to 4 frames; costs a render, watermarked on Free
+
 # Render (single video)
 framlit render <projectId>
 framlit render status <renderId> --poll          # NDJSON until done
@@ -97,11 +108,15 @@ Run `framlit help` for the full reference.
 | `--output json\|text` | Force output mode. Auto-JSON when stdout is piped. |
 | `--json '<payload>'` or `--json -` (stdin) | Raw JSON-RPC-style input — bypasses bespoke flags, maps 1:1 to tool schema. |
 | `--json-file <path>` | Read the same JSON payload from disk. Path-traversal validated. |
-| `--fields "data.id,data.name"` | Client-side projection. Shrinks the JSON response to just these dot-paths so big list/get responses don't blow up your context. Supports `items[].id` array projection. |
+| `--fields "id,name"` | Client-side projection. Shrinks the JSON response to just these dot-paths so big list/get responses don't blow up your context. Supports `items[].id` and `[].id` array projection. |
 | `--sanitize` | Strip known prompt-injection markers from text inputs (`brief`, `prompt`, `instruction`) before dispatching. Reports stripped lines on stderr. Opt-in. |
 | `--image-gen` (`generate` only) | Force AI product image generation. Adds 3 cr (default flux-schnell) or 12 cr (`--image-gen-model gpt-image-2`). Use when prompt mentions a product but no image is attached — prevents hallucinated URLs / CSS-painted placeholders. v0.9.0+. |
-| `--dry-run` | Validate + preview a mutating call without executing. Works without an API key. |
+| `--dry-run` | Validate + preview a mutating call without executing. Works without an API key, except on `ops apply`, where the server answers what the batch would do and writes nothing. |
 | `--poll` | NDJSON status stream until terminal state. On `render status`. |
+| `--expected-revision N` | The revision you read (`projects inspect`). If the project is at another revision the write fails with `REVISION_CONFLICT`, exit 5. On `ops apply`, `node update`, `projects undo`, `projects update` and `scene create`. `ops apply` and `node update` read the current revision when it is absent. |
+| `--limit N`, `--offset N` | Page `projects history` (limit 1 to 100). |
+| `--frames 0,30,60` | The frames `still` renders (1 to 4). |
+| `--x`, `--y`, `--width`, `--height`, `--rotation` | The patch `node update` sends. Negative numbers need the `=` form: `--x=-10`. |
 | `framlit schema [tool]` | Runtime JSON Schema introspection for agents. |
 
 For agents loading the CLI as a tool, ship these alongside your harness:
@@ -113,20 +128,45 @@ For agents loading the CLI as a tool, ship these alongside your harness:
 The MCP server can be subset to keep tool count small:
 
 ```bash
-# Only load narration + scene + brand tools (7/18) to save prompt tokens
+# Only load narration + scene + brand tools (7/25) to save prompt tokens
 npx framlit-mcp --services narration,scene,brand
+# Only the seven typed-operation tools
+npx framlit-mcp --services edit
 # or via env:
 FRAMLIT_MCP_SERVICES=scene,brand npx framlit-mcp
 ```
 
-Errors go to stderr as JSON when output is JSON:
+Categories: `generate`, `project`, `scene`, `edit`, `render`, `template`, `credits`, `preview`, `narration`, `brand`.
+
+With `--output json` the CLI prints the data itself on stdout (an object or an array, no wrapper), so `jq -r .id` or `jq -r .revision` reads it directly.
+
+Errors go to stderr as JSON when output is JSON, with `details` when the server sent them:
 
 ```json
-{ "error": { "code": "VALIDATION_ERROR", "message": "..." } }
+{ "error": { "code": "REVISION_CONFLICT", "message": "...", "details": { "currentRevision": 8 } } }
 ```
 
-Exit codes: `0` success · `1` general · `2` invalid args / validation · `3`
-auth required · `4` API error.
+| Exit | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | General error |
+| `2` | Invalid arguments / validation (`VALIDATION_ERROR`, `INVALID_ARGUMENT`) |
+| `3` | Auth required (`AUTH_REQUIRED`) |
+| `4` | API error, including `NOTHING_TO_UNDO`, `UNVERIFIED_CODE`, `UNSUPPORTED_OPERATION`, `INVALID_CODE` and any other server code |
+| `5` | Revision conflict (`REVISION_CONFLICT`): read the project again and retry at `details.currentRevision` |
+
+## Editing loop
+
+Edits go through typed operations at a known revision:
+
+1. Read: `framlit projects inspect <id>` answers the document and its `revision`.
+2. Dry run: `framlit ops apply <id> --file ops.json --expected-revision <revision> --dry-run` shows what would change and writes nothing.
+3. Apply: the same command without `--dry-run`; the project moves to `revisionAfter`.
+4. Conflict: exit 5 (`REVISION_CONFLICT`) means someone changed the project since you read it.
+   Read it again, rebuild the operations, and retry at the current revision.
+
+`ops apply` takes an array of operations, or an object with an `operations` array, from `--file`, `--json '<ops>'` or `--json -` (stdin).
+The ten operations are `update_node`, `set_frame_range`, `set_text`, `add_keyframe`, `update_keyframe`, `remove_keyframe`, `shift_track`, `retime_track`, `replace_composition` and `set_canvas`.
 
 ## MCP server (for IDE integration)
 
@@ -146,7 +186,12 @@ The same package ships an MCP server. Add to your IDE's config:
 
 Works with Cursor (`.cursor/mcp.json`), Claude Desktop
 (`claude_desktop_config.json`), VS Code, Windsurf. Every CLI command above is
-also exposed as an MCP tool — same handlers, same auth, same credits.
+also exposed as an MCP tool - same handlers, same auth, same credits.
+
+The server reads `FRAMLIT_API_KEY` first and then the key `framlit login` saved to `~/.framlit/config`, so the `env` entry is optional on a machine where you logged in.
+It validates every call's arguments before any request.
+Results carry `structuredContent`: the tool's data when it is an object, or `{ "result": ... }` when it is an array or a scalar.
+Errors answer `isError` with text that carries the error code and its details.
 
 > **Back-compat note:** This package was renamed `framlit-mcp` → `framlit` in
 > v0.5.0. Existing configs invoking `npx framlit-mcp` keep working — the
@@ -154,7 +199,7 @@ also exposed as an MCP tool — same handlers, same auth, same credits.
 
 ## Tools
 
-All tools below are available as both CLI commands and MCP tools.
+All 25 tools below are available as both CLI commands and MCP tools.
 
 | Tool | CLI | Credits |
 |------|-----|---------|
@@ -176,6 +221,13 @@ All tools below are available as both CLI commands and MCP tools.
 | `framlit_get_narrated_ad_stages` | `framlit narration stages` | 0 |
 | `framlit_get_brand` | `framlit brand get` | 0 |
 | `framlit_set_brand` | `framlit brand set` | 0 |
+| `framlit_get_document` | `framlit projects inspect` | 0 |
+| `framlit_list_nodes` | `framlit node list` | 0 |
+| `framlit_apply_operations` | `framlit ops apply`, `framlit node update` | 0 |
+| `framlit_validate_project` | `framlit projects validate` | 0 |
+| `framlit_render_still` | `framlit still` | 0 (costs a render; watermarked on Free) |
+| `framlit_get_history` | `framlit projects history` | 0 |
+| `framlit_undo_operations` | `framlit projects undo` | 0 |
 
 ## Pricing
 
@@ -189,15 +241,19 @@ prices. Free plan videos include a watermark; Editor Pro and Studio don't.
 npm install
 npm run dev:cli -- generate "test"        # CLI in watch mode
 npm run dev                               # MCP server in watch mode
+npm run lint
 npm run build
-npm test
+npm test                                  # 192 tests in 9 files, no network
 ```
+
+CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, build and test on Node 20 for every push and pull request.
 
 ## Environment
 
 | Variable | Description |
 |---|---|
-| `FRAMLIT_API_KEY` | Your API key. Overrides `framlit login` config. |
+| `FRAMLIT_API_KEY` | Your API key. Overrides `framlit login` config, in the CLI and the MCP server. |
+| `FRAMLIT_MCP_SERVICES` | Comma-separated tool categories the MCP server loads (`--services` wins). |
 | `FRAMLIT_API_URL` | Custom API URL (for local development). |
 
 ## Links

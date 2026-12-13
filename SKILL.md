@@ -56,11 +56,15 @@ framlit generate --json '{"prompt":"Product demo with fade-in text","format":"po
 
 # Generate the code (1 credit)
 framlit generate --json '{"prompt":"Product demo with fade-in text","format":"portrait"}' \
-  --output json > project.json
+  --output json > generated.json
 
-# Render to MP4 — stream progress until done
-RENDER_ID=$(framlit render "$(jq -r .data.projectId project.json)" --output json | jq -r .data.renderId)
-framlit render status "$RENDER_ID" --poll --output json | jq -r 'select(.status=="completed") | .videoUrl'
+# Save it as a project (send the code unchanged)
+jq -j .code generated.json > video.tsx      # -j: no trailing newline, the code stays byte for byte
+PROJECT_ID=$(framlit projects create "Product demo" --code ./video.tsx --format portrait --output json | jq -r .id)
+
+# Render to MP4 - stream progress until done
+RENDER_ID=$(framlit render "$PROJECT_ID" --output json | jq -r .renderId)
+framlit render status "$RENDER_ID" --poll --output json | jq -r 'select(.status=="completed") | .downloadUrl'
 ```
 
 ### 1b. Product ad without a product photo (🪄 AI image, v0.9.0+)
@@ -139,10 +143,10 @@ cat > scene.json <<'JSON'
 }
 JSON
 framlit scene create --file scene.json --name "Launch" --output json > made.json   # 0 credits
-PROJECT=$(jq -r .data.projectId made.json)
+PROJECT=$(jq -r .projectId made.json)
 
 # After the user edits it in the browser, read their changes back:
-framlit scene get "$PROJECT" --output json | jq .data.scene > scene.json
+framlit scene get "$PROJECT" --output json | jq .scene > scene.json
 # ...change scene.json, then replace the project's video:
 framlit scene create --file scene.json --project "$PROJECT" --output json
 ```
@@ -154,11 +158,51 @@ framlit scene create --file scene.json --project "$PROJECT" --output json
 - `scene get` on a project Framlit's AI generated returns `complete: false`:
   its layers come back, but sending it back replaces the AI's design.
 
+### 5. Edit a project with typed operations (0 credits, v0.13.0+)
+
+To change one thing (move a node, fix a text, retime a track), edit the project instead of regenerating it.
+The loop is read, dry run, apply, and on a conflict read again.
+
+```bash
+# Read: the document and its revision
+REV=$(framlit projects inspect "$PROJECT" --output json | jq -r .revision)
+framlit node list "$PROJECT" --output json        # ids, kinds, frame ranges, capabilities, locks; no code
+
+cat > ops.json <<'JSON'
+[{ "op": "set_text", "path": "title", "text": "Ship faster" },
+ { "op": "update_node", "id": "headline", "patch": { "y": 280 } }]
+JSON
+
+# Dry run: the server says what would change and writes nothing
+framlit ops apply "$PROJECT" --file ops.json --expected-revision "$REV" --dry-run --output json
+# Apply: the project moves to revisionAfter
+framlit ops apply "$PROJECT" --file ops.json --expected-revision "$REV" --output json
+
+# One node, one update_node (negative numbers need the = form)
+framlit node update "$PROJECT" headline --x=-10 --width 900 --output json
+
+framlit projects validate "$PROJECT" --output json        # valid + issues
+framlit still "$PROJECT" --frames 0,60 --output json      # look at frames (costs a render)
+framlit projects history "$PROJECT" --limit 2 --output json
+framlit projects undo "$PROJECT" --output json             # reverts the newest batch
+```
+
+- Exit 5 means `REVISION_CONFLICT`: someone changed the project since you read it.
+  stderr carries `error.details.currentRevision`.
+  Read the project again, rebuild the operations for what you see, and retry at that revision; never resend the old batch blindly.
+- Without `--expected-revision`, `ops apply` and `node update` read the current revision first and name it on stderr.
+  Pass it when you built the operations from a document you read.
+- Ops (`op`): `update_node`, `set_frame_range`, `set_text`, `add_keyframe`, `update_keyframe`, `remove_keyframe`, `shift_track`, `retime_track`, `replace_composition`, `set_canvas`.
+  Send only ops a node lists in its capabilities; locked nodes accept none.
+- `still` takes 1 to 4 frames, each below the canvas `durationInFrames`.
+  It costs no credits, but each still is a render, and the free plan watermarks it.
+- MCP: the same tools are `framlit_get_document`, `framlit_list_nodes`, `framlit_apply_operations`, `framlit_validate_project`, `framlit_render_still`, `framlit_get_history`, `framlit_undo_operations` (`--services edit` loads only these).
+
 ## Discoverability
 
 ```bash
 framlit help                       # all commands + flags
-framlit schema                     # full tool registry (18 tools, JSON Schema)
+framlit schema                     # full tool registry (25 tools, JSON Schema)
 framlit schema framlit_generate_code   # one tool's input schema
 ```
 
@@ -167,17 +211,17 @@ authoritative answer — not `--help`, not training data, not this file.
 
 ## Output / error contract
 
-JSON mode (the mode you should always use as an agent):
+JSON mode (the mode you should always use as an agent) prints the data itself on stdout: an object or an array, with no wrapper.
+Read fields directly, for example `jq -r .projectId` or `jq -r .revision`.
+
+Errors go to **stderr** as JSON, with `details` when the server sent them:
 
 ```json
-{ "data": { ... }, "message": "<human prose, ignore>" }
+{ "error": { "code": "REVISION_CONFLICT", "message": "...", "details": { "currentRevision": 8 } } }
 ```
 
-Errors go to **stderr** as JSON:
-
-```json
-{ "error": { "code": "VALIDATION_ERROR", "message": "..." } }
-```
+Over MCP, a successful call answers text plus `structuredContent` (the data, or `{ "result": ... }` when the data is an array or a scalar).
+A failed call answers `isError` with text that carries the code and the details.
 
 Common error codes you should expect to handle:
 
@@ -185,10 +229,17 @@ Common error codes you should expect to handle:
 |---|---|---|
 | `VALIDATION_ERROR` (exit 2) | Bad input — wrong type, traversal, control char, ID format | Re-read schema, fix payload |
 | `INVALID_ARGUMENT` (exit 2) | Missing required arg, bad enum | Same |
-| `AUTH_REQUIRED` (exit 3) | No key / expired session | Ask user to set `FRAMLIT_API_KEY` or `framlit login` |
+| `AUTH_REQUIRED` (exit 3) | No key / expired session | Ask user to set `FRAMLIT_API_KEY` or `framlit login` (the MCP server reads both) |
 | `INSUFFICIENT_CREDITS` (exit 4) | Out of credits | Don't retry — point user at upgrade |
 | `RATE_LIMITED` (exit 4) | Too many requests | Backoff, then retry |
 | `API_ERROR` (exit 4) | Server / network issue | Retry once with backoff; surface to user if it persists |
+| `REVISION_CONFLICT` (exit 5) | The project changed since you read it; `details.currentRevision` is its revision | Re-read it, rebuild the operations, retry at that revision |
+| `NOTHING_TO_UNDO` (exit 4) | The project has no batch to undo | Stop; nothing to revert |
+| `UNVERIFIED_CODE` (exit 4) | Framlit stores and renders only code it generated | Send `generate` / `modify` output unchanged, or edit with typed operations |
+| `UNSUPPORTED_OPERATION` (exit 4) | The node does not accept that operation | Check the node's capabilities in `node list` |
+| `INVALID_CODE` (exit 4) | The change would break a check the stored code passes; nothing was written | Change the operations |
+
+Any other server code is passed through as `error.code` with exit 4.
 
 ## Anti-patterns
 
