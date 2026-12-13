@@ -5,7 +5,12 @@
  * Each handler takes (client, args) and returns a HandlerResult.
  */
 
-import { FramlitClient } from '../api/client.js';
+import type {
+  DocumentNode,
+  FramlitClient,
+  Operation,
+  OperationKind,
+} from '../api/client.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -39,7 +44,7 @@ export async function handleGenerateCode(
 
   let message = `Generated Remotion code (${result.creditsUsed} credit${result.creditsUsed === 1 ? '' : 's'} used, ${result.creditsRemaining} remaining):\n\n\`\`\`tsx\n${result.code}\n\`\`\``;
   if (result.previewUrl) {
-    message += `\n\nPreview: ${result.previewUrl}\nOpen the link above to see the video preview (expires in 24h)`;
+    message += `\n\nPreview: ${result.previewUrl}\nOpen the link above to see the video preview.`;
   }
 
   return { data: result, message };
@@ -53,7 +58,7 @@ export async function handleModifyCode(
 
   let message = `Modified code (${result.creditsUsed} credit used, ${result.creditsRemaining} remaining):\n\n\`\`\`tsx\n${result.code}\n\`\`\``;
   if (result.previewUrl) {
-    message += `\n\nPreview: ${result.previewUrl}\nOpen the link above to see the video preview (expires in 24h)`;
+    message += `\n\nPreview: ${result.previewUrl}\nOpen the link above to see the video preview.`;
   }
 
   return { data: result, message };
@@ -105,7 +110,7 @@ export async function handleCreateProject(
 
 export async function handleUpdateProject(
   client: FramlitClient,
-  args: { projectId: string; name?: string; code?: string }
+  args: { projectId: string; name?: string; code?: string; expectedRevision?: number }
 ): Promise<HandlerResult> {
   const { projectId, ...params } = args;
   const project = await client.updateProject(projectId, params);
@@ -222,10 +227,12 @@ export async function handlePreviewCode(
 ): Promise<HandlerResult> {
   const result = await client.createPreview(args.code);
 
-  return {
-    data: result,
-    message: `Preview created!\n\nPreview URL: ${result.previewUrl}\n\nOpen the link above in your browser to see the video preview.\n\nExpires in 24 hours`,
-  };
+  let message = `Preview created!\n\nPreview URL: ${result.previewUrl}\n\nOpen the link above in your browser to see the video preview.`;
+  if (result.expiresAt) {
+    message += `\n\nExpires at ${result.expiresAt}`;
+  }
+
+  return { data: result, message };
 }
 
 // ---------------------------------------------------------------------------
@@ -234,7 +241,7 @@ export async function handlePreviewCode(
 
 export async function handleCreateScene(
   client: FramlitClient,
-  args: { scene: string; name?: string; projectId?: string }
+  args: { scene: string; name?: string; projectId?: string; expectedRevision?: number }
 ): Promise<HandlerResult> {
   let scene: unknown;
   try {
@@ -242,7 +249,12 @@ export async function handleCreateScene(
   } catch (error) {
     throw new Error(`scene is not valid JSON: ${error instanceof Error ? error.message : 'parse error'}`);
   }
-  const result = await client.createScene({ scene, name: args.name, projectId: args.projectId });
+  const result = await client.createScene({
+    scene,
+    name: args.name,
+    projectId: args.projectId,
+    ...(args.expectedRevision !== undefined ? { expectedRevision: args.expectedRevision } : {}),
+  });
   const preview = result.previewUrl ? `\nPreview: ${result.previewUrl}` : '';
   return {
     data: result,
@@ -261,6 +273,173 @@ export async function handleGetScene(
   return {
     data: result,
     message: `${note}\n\n\`\`\`json\n${JSON.stringify(result.scene, null, 2)}\n\`\`\``,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Typed operations (edit)
+// ---------------------------------------------------------------------------
+
+/** A node as framlit_list_nodes answers it: what an agent needs to target operations, never code. */
+export interface NodeSummary {
+  id: string;
+  kind: DocumentNode['type'];
+  name?: string;
+  frameRange: [number, number];
+  capabilities: OperationKind[];
+  locked: boolean;
+  canMove?: boolean;
+  canResize?: boolean;
+}
+
+function summarizeNode(node: DocumentNode): NodeSummary {
+  const summary: NodeSummary = {
+    id: node.id,
+    kind: node.type,
+    frameRange: node.frameRange,
+    capabilities: node.capabilities,
+    locked: node.locked,
+  };
+  if (node.label !== undefined) summary.name = node.label;
+  if (node.canMove !== undefined) summary.canMove = node.canMove;
+  if (node.canResize !== undefined) summary.canResize = node.canResize;
+  return summary;
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+function descriptionLines(descriptions: string[]): string {
+  return descriptions.length > 0 ? descriptions.map((d) => `- ${d}`).join('\n') : '- (no change)';
+}
+
+export async function handleGetDocument(
+  client: FramlitClient,
+  args: { projectId: string }
+): Promise<HandlerResult> {
+  const result = await client.getDocument(args.projectId);
+  const doc = result.document;
+  const { width, height, fps, durationInFrames } = doc.canvas;
+  const texts = Object.keys(doc.texts).length;
+
+  return {
+    data: result,
+    message: `Project ${result.projectId} at revision ${result.revision}\n\nCanvas: ${width}x${height}, ${fps} fps, ${durationInFrames} frames\n${plural(doc.nodes.length, 'node')}, ${plural(doc.tracks.length, 'track')}, ${plural(texts, 'text')}\n\nSend operations with expectedRevision ${result.revision}.`,
+  };
+}
+
+export async function handleListNodes(
+  client: FramlitClient,
+  args: { projectId: string }
+): Promise<HandlerResult> {
+  const result = await client.getDocument(args.projectId);
+  const nodes = result.document.nodes.map(summarizeNode);
+
+  const lines = nodes.map((n) => {
+    const name = n.name !== undefined ? ` "${n.name}"` : '';
+    const lock = n.locked ? ', locked' : '';
+    return `- ${n.id} (${n.kind})${name} frames ${n.frameRange[0]}-${n.frameRange[1]}${lock}\n  accepts: ${n.capabilities.length > 0 ? n.capabilities.join(', ') : '(none)'}`;
+  });
+
+  return {
+    data: { revision: result.revision, nodes },
+    message: `Revision ${result.revision}, ${plural(nodes.length, 'node')}${lines.length > 0 ? `:\n\n${lines.join('\n')}` : '.'}`,
+  };
+}
+
+/**
+ * Apply (or dry-run) a batch of operations. `clientName` names the caller
+ * in the project's history ("framlit-cli", "framlit-mcp").
+ */
+export async function handleApplyOperations(
+  client: FramlitClient,
+  args: { projectId: string; expectedRevision: number; operations: Operation[]; dryRun?: boolean },
+  clientName?: string
+): Promise<HandlerResult> {
+  const { projectId, ...params } = args;
+  const result = await client.applyOperations(projectId, {
+    ...params,
+    ...(clientName !== undefined ? { client: clientName } : {}),
+  });
+
+  const head = result.dryRun
+    ? `Dry run: revision ${result.revisionBefore} would become ${result.revisionAfter}. Nothing was written.`
+    : `Applied: revision ${result.revisionBefore} -> ${result.revisionAfter}.`;
+
+  return { data: result, message: `${head}\n\n${descriptionLines(result.descriptions)}` };
+}
+
+export async function handleValidateProject(
+  client: FramlitClient,
+  args: { projectId: string }
+): Promise<HandlerResult> {
+  const result = await client.validateProject(args.projectId);
+
+  return {
+    data: result,
+    message: `Revision ${result.revision}: ${result.valid ? 'valid' : 'not valid'}.`,
+  };
+}
+
+export async function handleRenderStill(
+  client: FramlitClient,
+  args: { projectId: string; frames: number[] }
+): Promise<HandlerResult> {
+  const result = await client.renderStill(args.projectId, args.frames);
+
+  const lines = [
+    ...result.stills.map((s) => `- frame ${s.frame}: ${s.url}`),
+    ...result.errors.map((e) => `- frame ${e.frame} failed: ${e.message}`),
+  ];
+
+  return {
+    data: result,
+    message: `Stills at revision ${result.revision}:\n\n${lines.join('\n')}`,
+    ...(result.stills.length === 0 && result.errors.length > 0 ? { isError: true } : {}),
+  };
+}
+
+export async function handleGetHistory(
+  client: FramlitClient,
+  args: { projectId: string; limit?: number; offset?: number }
+): Promise<HandlerResult> {
+  const { projectId, ...params } = args;
+  const result = await client.getHistory(projectId, params);
+
+  if (result.entries.length === 0) {
+    return { data: result, message: `Revision ${result.revision}: no history entries.` };
+  }
+
+  const lines = result.entries.map((e) => {
+    const actor = e.actor.kind === 'agent' ? `agent${e.actor.client ? ` ${e.actor.client}` : ''}` : 'human';
+    return `- ${e.revisionBefore} -> ${e.revisionAfter} (${actor}, ${e.createdAt}): ${e.description}`;
+  });
+  const more = result.hasMore ? `\n\nMore entries: use offset ${result.offset + result.entries.length}.` : '';
+
+  return {
+    data: result,
+    message: `Revision ${result.revision}, newest first:\n\n${lines.join('\n')}${more}`,
+  };
+}
+
+/**
+ * Undo the newest batch. `clientName` names the caller in the project's
+ * history ("framlit-cli", "framlit-mcp").
+ */
+export async function handleUndoOperations(
+  client: FramlitClient,
+  args: { projectId: string; expectedRevision?: number },
+  clientName?: string
+): Promise<HandlerResult> {
+  const result = await client.undoOperations(args.projectId, {
+    ...(args.expectedRevision !== undefined ? { expectedRevision: args.expectedRevision } : {}),
+    ...(clientName !== undefined ? { client: clientName } : {}),
+  });
+
+  return {
+    data: result,
+    message: `Undid revision ${result.undoneRevision}: revision ${result.revisionBefore} -> ${result.revisionAfter}.\n\n${descriptionLines(result.descriptions)}`,
   };
 }
 

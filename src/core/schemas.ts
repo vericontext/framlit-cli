@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod';
+import type { Operation } from '../api/client.js';
 
 // ---------------------------------------------------------------------------
 // Shared enums
@@ -54,6 +55,7 @@ export const updateProjectSchema = z.object({
   projectId: z.string().describe('The project ID.'),
   name: z.string().optional().describe('New name for the project.'),
   code: z.string().optional().describe('Updated Remotion code. Must be code Framlit generated (from generate/modify) or an existing project or template; other code is rejected with UNVERIFIED_CODE.'),
+  expectedRevision: z.int().min(0).optional().describe('With code, the project must still be at this revision (from framlit_get_document or framlit_get_project); another revision answers REVISION_CONFLICT.'),
 });
 
 // ---------------------------------------------------------------------------
@@ -99,6 +101,7 @@ export const createSceneSchema = z.object({
   scene: z.string().describe('Framlit Scene v1 as a JSON string. Schema: https://framlit.app/schemas/framlit-scene.v1.json'),
   name: z.string().optional().describe('Project name.'),
   projectId: z.string().optional().describe('Replace this project\'s video instead of creating a new project (e.g. after framlit_get_scene).'),
+  expectedRevision: z.int().min(0).optional().describe('With projectId, the project must still be at this revision; another revision answers REVISION_CONFLICT.'),
 });
 
 export const getSceneSchema = z.object({
@@ -161,3 +164,122 @@ export const setBrandSchema = z.object({
   product_archetypes: z.array(z.string()).optional().describe('Pro-only.'),
 });
 
+
+// ---------------------------------------------------------------------------
+// Typed operations (mirroring ../framlit/lib/project/handlers.ts)
+// ---------------------------------------------------------------------------
+
+/** Bounds as the server enforces them. */
+const LIMITS = {
+  id: 200,
+  path: 500,
+  text: 10_000,
+  code: 500_000,
+  points: 2000,
+  operations: 100,
+  stills: 4,
+} as const;
+
+/** The core reads these as u32 and i32 and refuses anything else. */
+const u32 = z.int().min(0).max(0xffffffff);
+const i32 = z.int().min(-0x80000000).max(0x7fffffff);
+const id = z.string().min(1).max(LIMITS.id);
+const frameRange = z.tuple([u32, u32]);
+const keyframe = z.strictObject({ frame: u32, x: z.number(), y: z.number() });
+
+/** A track's timing, which the inverses of track operations carry. */
+const trackState = z.strictObject({
+  frameRange,
+  rawPoints: z.array(keyframe).max(LIMITS.points),
+  points: z.array(keyframe).max(LIMITS.points),
+  smoothing: z.enum(['raw', 'smooth', 'polished', 'linear']),
+  easing: z.enum(['linear', 'easeInOut', 'easeIn', 'easeOut', 'overshoot']).optional(),
+});
+
+/** One typed operation. Each kind is a strict object: unknown keys are refused, as the server does. */
+export const operationSchema: z.ZodType<Operation> = z.discriminatedUnion('op', [
+  z.strictObject({
+    op: z.literal('update_node'),
+    id,
+    patch: z.strictObject({
+      x: z.number().optional(),
+      y: z.number().optional(),
+      width: z.number().optional(),
+      height: z.number().optional(),
+      // null removes the rotation.
+      rotation: z.number().nullable().optional(),
+    }),
+  }),
+  z.strictObject({ op: z.literal('set_frame_range'), id, frameRange }),
+  z.strictObject({ op: z.literal('set_text'), path: z.string().min(1).max(LIMITS.path), text: z.string().max(LIMITS.text) }),
+  z.strictObject({ op: z.literal('add_keyframe'), trackId: id, keyframe, restore: trackState.optional() }),
+  z.strictObject({
+    op: z.literal('update_keyframe'),
+    trackId: id,
+    index: u32,
+    frame: u32.optional(),
+    x: z.number().optional(),
+    y: z.number().optional(),
+    restore: trackState.optional(),
+  }),
+  z.strictObject({ op: z.literal('remove_keyframe'), trackId: id, index: u32, restore: trackState.optional() }),
+  z.strictObject({ op: z.literal('shift_track'), trackId: id, by: i32, restore: trackState.optional() }),
+  z.strictObject({ op: z.literal('retime_track'), trackId: id, factor: z.number(), restore: trackState.optional() }),
+  z.strictObject({ op: z.literal('replace_composition'), id, code: z.string().min(1).max(LIMITS.code) }),
+  z.strictObject({
+    op: z.literal('set_canvas'),
+    width: u32.optional(),
+    height: u32.optional(),
+    fps: z.number().positive().optional(),
+    durationInFrames: u32.optional(),
+    keepSpanning: z.array(id).max(LIMITS.operations).optional(),
+  }),
+]);
+
+/** A batch of 1 to 100 operations, applied in order. */
+export const operationsArraySchema = z
+  .array(operationSchema)
+  .min(1)
+  .max(LIMITS.operations)
+  .describe('The operations to apply in order (1 to 100). Each is one of the ten kinds, discriminated by "op"; unknown keys are refused.');
+
+const expectedRevision = z.int().min(0);
+
+export const getDocumentSchema = z.object({
+  projectId: z.string().describe('The project ID.'),
+});
+
+export const listNodesSchema = z.object({
+  projectId: z.string().describe('The project ID.'),
+});
+
+export const applyOperationsSchema = z.object({
+  projectId: z.string().describe('The project ID.'),
+  expectedRevision: expectedRevision.describe('The revision you read with framlit_get_document. A project at another revision answers REVISION_CONFLICT.'),
+  operations: operationsArraySchema,
+  dryRun: z.boolean().optional().describe('If true, answer what the batch would do and write nothing.'),
+});
+
+export const validateProjectSchema = z.object({
+  projectId: z.string().describe('The project ID.'),
+});
+
+export const renderStillSchema = z.object({
+  projectId: z.string().describe('The project ID.'),
+  frames: z
+    .array(u32)
+    .min(1)
+    .max(LIMITS.stills)
+    .describe('The frames to render (1 to 4), each below the canvas durationInFrames.'),
+});
+
+export const getHistorySchema = z.object({
+  projectId: z.string().describe('The project ID.'),
+  limit: z.int().min(1).max(100).optional().describe('How many entries to answer (1 to 100). Defaults to 20.'),
+  offset: z.int().min(0).optional().describe('How many of the newest entries to skip. Defaults to 0.'),
+});
+
+export const undoOperationsSchema = z.object({
+  projectId: z.string().describe('The project ID.'),
+  expectedRevision: expectedRevision.optional().describe('When given, the project must still be at this revision; another revision answers REVISION_CONFLICT.'),
+});
