@@ -1,5 +1,5 @@
 /**
- * `framlit brand` — Brand DNA CRUD.
+ * `framlit brand` - Brand DNA CRUD.
  *
  * Subcommands:
  *   framlit brand get

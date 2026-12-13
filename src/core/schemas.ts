@@ -113,12 +113,12 @@ export const getSceneSchema = z.object({
 // ---------------------------------------------------------------------------
 
 export const generateNarratedAdSchema = z.object({
-  brief: z.string().min(5).describe('Ad brief — what the narration should say or be about. Min 5 chars.'),
+  brief: z.string().min(5).describe('Ad brief - what the narration should say or be about. Min 5 chars.'),
   productImageUrl: z.string().url().nullish().describe('Optional product image the codegen stage can reference.'),
   targetSeconds: z.number().int().min(8).max(60).optional().describe('Target spoken duration in seconds. Default 20. Clamped to 8–60.'),
   voiceId: z.string().optional().describe('Kokoro voice ID: af_heart (default), af_bella, af_jessica, am_adam, am_michael or am_eric.'),
   language: z.enum(['en', 'ko']).optional().describe('Spoken language. "en" or "ko". Default "en".'),
-  brandDnaId: z.string().nullish().describe('Reserved — workspace-scoped brand DNA selector.'),
+  brandDnaId: z.string().nullish().describe('Reserved - workspace-scoped brand DNA selector.'),
 });
 
 export const narrationCapSchema = z.object({});

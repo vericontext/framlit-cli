@@ -9,15 +9,15 @@
 
 A command-line + MCP interface to [framlit.app](https://framlit.app), an
 AI-powered Remotion video generator for e-commerce ads (TikTok / Reels /
-YouTube). Naming convention follows `aws` / `gh` / `vercel` — `framlit`
+YouTube). Naming convention follows `aws` / `gh` / `vercel` - `framlit`
 the npm package IS the CLI tool; the web app it talks to is a separate
 closed product. Same install ships two binaries from the same package:
 
-- `framlit` — interactive + scriptable CLI
-- `framlit-mcp` — MCP server (stdio JSON-RPC) for IDE agents
+- `framlit` - interactive + scriptable CLI
+- `framlit-mcp` - MCP server (stdio JSON-RPC) for IDE agents
 
 Every CLI command and every MCP tool maps to the **same** handler in
-`src/core/handlers.ts` — so anything you can do in one surface, you can do in
+`src/core/handlers.ts` - so anything you can do in one surface, you can do in
 the other.
 
 ## Setup
@@ -42,7 +42,7 @@ With neither it exits non-zero and names both ways to fix it.
    Works without an API key.
    `ops apply --dry-run` is different: it asks the server what the batch would do (it needs a key) and writes nothing.
 2. **Always use `--output json`** when you intend to parse the output. Auto-on
-   when stdout is piped, but be explicit — text mode is for humans.
+   when stdout is piped, but be explicit - text mode is for humans.
 3. **Prefer `--json '<payload>'`** over bespoke flags. The JSON shape is the
    1:1 tool schema (`framlit schema <tool>`), so you only have to learn one
    surface. `--json -` reads from stdin; `--json-file <path>` reads from disk.
@@ -69,7 +69,7 @@ framlit version                    # current package version
 ```
 
 If you don't know a flag, hit `--help` on the subcommand or read `schema`.
-Don't invent flags — `parseArgs` is non-strict, so unknown flags are silently
+Don't invent flags - `parseArgs` is non-strict, so unknown flags are silently
 ignored, which means typos do not error out.
 
 ## Editing a project: read, dry run, apply, re-read
@@ -208,8 +208,8 @@ A failed call answers `isError` with text that carries the error code and detail
 ## Style
 
 - TypeScript strict, `.js` import suffix in source (NodeNext; the build is CommonJS).
-- No `any` — use `unknown` + narrow.
-- No `console.log` for user output — use `formatOutput` (handles json/text mode).
+- No `any` - use `unknown` + narrow.
+- No `console.log` for user output - use `formatOutput` (handles json/text mode).
 - Errors: throw `ValidationError` for user-facing input problems, otherwise
   let it propagate to the dispatcher's `try/catch`, which classifies it with `describeError`
   (by the server's code, never by message text) and maps the code to an exit code.
@@ -228,8 +228,8 @@ CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, build and test on Node 20 f
 
 ## Related docs
 
-- [README.md](./README.md) — human-facing quickstart
-- [SKILL.md](./SKILL.md) — agent invariants + happy-path patterns
-- [CONTEXT.md](./CONTEXT.md) — vocabulary, services, security model
+- [README.md](./README.md) - human-facing quickstart
+- [SKILL.md](./SKILL.md) - agent invariants + happy-path patterns
+- [CONTEXT.md](./CONTEXT.md) - vocabulary, services, security model
 - Upstream business logic lives in the closed `framlit` repo at
   `/api/mcp/*`. This package is a thin client.

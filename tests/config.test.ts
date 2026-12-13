@@ -75,7 +75,7 @@ describe('cli/config', () => {
       created_at: '2026-04-19T00:00:00.000Z',
     });
     // Even though we wrote it, load should reject because prefix doesn't
-    // look like a real framlit key — defense against accidentally
+    // look like a real framlit key - defense against accidentally
     // reading an unrelated config.
     expect(loadConfig()).toBeNull();
     // File still exists though

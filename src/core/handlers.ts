@@ -33,7 +33,7 @@ export async function handleGenerateCode(
     format?: 'landscape' | 'portrait' | 'square';
     /**
      * When set, the server forces the generate_product_image tool to be
-     * called before writing code — produces a real product image (FLUX-schnell
+     * called before writing code - produces a real product image (FLUX-schnell
      * or GPT Image 2) instead of leaving the AI to hallucinate or paint CSS.
      * Adds 3 cr (flux-schnell) or 12 cr (gpt-image-2) on top of the base 1 cr.
      */
@@ -479,7 +479,7 @@ export async function handleGetNarrationCap(
   const cap = await client.getNarrationCap();
   const tier = cap.tier;
   const status = cap.allowed ? 'OK' : 'BLOCKED';
-  const message = `Narration cap: ${cap.used}/${cap.cap} used this month (${cap.remaining} left) — ${status} on ${tier} plan`;
+  const message = `Narration cap: ${cap.used}/${cap.cap} used this month (${cap.remaining} left) - ${status} on ${tier} plan`;
   return { data: cap, message };
 }
 
@@ -490,7 +490,7 @@ export async function handleGetNarratedAdStages(
   const format = args.format ?? 'json';
   const result = await client.getNarratedAdStages(args.projectId, format);
   if (format === 'md') {
-    // Markdown bundle — print as-is.
+    // Markdown bundle - print as-is.
     return { data: { markdown: result }, message: result as string };
   }
   // Pre-narrowed by the format check above; this branch is the JSON shape.

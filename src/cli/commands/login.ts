@@ -1,5 +1,5 @@
 /**
- * `framlit login` — Stripe/Vercel-style CLI login.
+ * `framlit login` - Stripe/Vercel-style CLI login.
  *
  * Flow:
  * 1. Generate 32-hex state token for CSRF.
@@ -42,7 +42,7 @@ function openBrowser(url: string): void {
     const child = spawn(cmd, [url], { stdio: 'ignore', detached: true });
     child.unref();
   } catch {
-    // Fall back silently — we print the URL so user can copy-paste.
+    // Fall back silently - we print the URL so user can copy-paste.
   }
 }
 
@@ -50,7 +50,7 @@ const SUCCESS_HTML = `<!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>Framlit CLI — Authorized</title>
+    <title>Framlit CLI - Authorized</title>
     <style>
       body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #0b0f14; color: #e5e7eb; }
       .card { max-width: 420px; padding: 32px; background: #111827; border: 1px solid #1f2937; border-radius: 16px; text-align: center; }
@@ -70,7 +70,7 @@ const SUCCESS_HTML = `<!doctype html>
 
 const FAILURE_HTML = (reason: string) => `<!doctype html>
 <html>
-  <head><meta charset="utf-8" /><title>Framlit CLI — Authorization failed</title>
+  <head><meta charset="utf-8" /><title>Framlit CLI - Authorization failed</title>
   <style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#0b0f14;color:#fca5a5;}.card{max-width:420px;padding:32px;text-align:center;}</style>
   </head>
   <body><div class="card"><h1>Authorization failed</h1><p>${reason}</p><p style="color:#9ca3af;margin-top:8px">Check your terminal for details.</p></div></body>
@@ -112,7 +112,7 @@ async function waitForCallback(
         return;
       }
 
-      // Timing-safe state comparison — the expected and actual both come
+      // Timing-safe state comparison - the expected and actual both come
       // from the CLI and framlit.app respectively; a mismatch means either
       // CSRF attempt or a stale tab. Either way: reject.
       const a = Buffer.from(state);
@@ -121,7 +121,7 @@ async function waitForCallback(
       if (!stateOk) {
         res.statusCode = 400;
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.end(FAILURE_HTML('State mismatch — not the expected login attempt.'));
+        res.end(FAILURE_HTML('State mismatch - not the expected login attempt.'));
         clearTimeout(timeout);
         server.close();
         reject(new Error('State mismatch; aborting login.'));
@@ -161,7 +161,7 @@ async function waitForCallback(
 export async function cmdLogin(): Promise<void> {
   if (process.env.FRAMLIT_API_KEY) {
     console.log(
-      '⚠ FRAMLIT_API_KEY is set in your environment — it overrides any\n' +
+      '⚠ FRAMLIT_API_KEY is set in your environment - it overrides any\n' +
         '  key saved by `framlit login`. Unset it first if you want `login`\n' +
         '  to take effect:\n' +
         '    unset FRAMLIT_API_KEY',
@@ -222,7 +222,7 @@ export async function cmdLogin(): Promise<void> {
     plan = info.plan;
     creditsRemaining = info.creditsRemaining;
   } catch {
-    // Non-fatal — the key is already saved; whoami will try again.
+    // Non-fatal - the key is already saved; whoami will try again.
   }
 
   saveConfig({

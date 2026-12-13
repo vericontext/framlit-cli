@@ -13,7 +13,7 @@
  *
  * Behavior:
  *   - Unknown paths are silently skipped (no error)
- *   - Arrays are projected elementwise — each element gets the same mask
+ *   - Arrays are projected elementwise - each element gets the same mask
  *   - When no path matches, returns an empty object (clear signal: nothing matched)
  *   - When `fields` is undefined or empty, returns input unchanged
  */
@@ -37,7 +37,7 @@ interface Group {
 }
 
 /**
- * Apply a field mask to a value. Returns a new value — does not mutate.
+ * Apply a field mask to a value. Returns a new value - does not mutate.
  */
 export function applyFieldMask(value: Json, paths: string[]): Json {
   if (!paths.length) return value;

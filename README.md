@@ -2,11 +2,11 @@
 
 > **`framlit`** is the **command-line + MCP server** for the Framlit AI video
 > ad platform (web app at https://framlit.app). Same naming convention as
-> `aws` / `gh` / `vercel` — the brand IS the CLI tool. The web app is a
+> `aws` / `gh` / `vercel` - the brand IS the CLI tool. The web app is a
 > separate, closed product; this npm package only talks to its public
 > `/api/mcp/*` endpoints. MIT licensed, PRs welcome.
 
-CLI for [Framlit](https://framlit.app) — AI-powered video generation. Generate
+CLI for [Framlit](https://framlit.app) - AI-powered video generation. Generate
 Remotion videos from your terminal, edit them as JSON scenes, and render via
 AWS Lambda. Ships an MCP server for Claude / Cursor / VS Code on the side.
 
@@ -29,7 +29,7 @@ automate.
   emit NDJSON status frames you can pipe through `jq`.
 - **Safe to script**: every mutating command supports `--dry-run`. Strict
   input validation rejects path traversal, control chars, ID injection.
-- **Self-describing**: `framlit schema` returns JSON Schema for every tool —
+- **Self-describing**: `framlit schema` returns JSON Schema for every tool -
   no man pages to scrape.
 - **One binary, two protocols**: same install (`npm i -g framlit`) ships
   both the `framlit` CLI and the `framlit-mcp` server.
@@ -44,7 +44,7 @@ framlit login                  # opens browser, saves ~/.framlit/config
 framlit whoami                 # email · plan · credits
 ```
 
-Or set an env var (precedence over `framlit login` — handy for CI / containers):
+Or set an env var (precedence over `framlit login` - handy for CI / containers):
 
 ```bash
 export FRAMLIT_API_KEY=fml_xxx  # create at https://framlit.app/developers
@@ -78,12 +78,12 @@ framlit still <projectId> --frames 0,30,60        # 1 to 4 frames; costs a rende
 framlit render <projectId>
 framlit render status <renderId> --poll          # NDJSON until done
 
-# Narrated ads — script + voiceover + word-synced visuals (Pro, v0.7+)
+# Narrated ads - script + voiceover + word-synced visuals (Pro, v0.7+)
 framlit narration generate "Built for runners who hate stiff shoes"
 framlit narration cap                        # current month usage / cap
 framlit narration stages <projectId> --format md > narration.md
 
-# Scenes — design the video as JSON, edit it in Framlit (v0.11+, 0 credits)
+# Scenes - design the video as JSON, edit it in Framlit (v0.11+, 0 credits)
 framlit scene create --file scene.json --name "Launch"
 framlit scene get <projectId> > scene.json        # includes edits made in the editor
 framlit scene create --file scene.json --project <projectId>
@@ -106,11 +106,11 @@ Run `framlit help` for the full reference.
 | Flag | Behavior |
 |---|---|
 | `--output json\|text` | Force output mode. Auto-JSON when stdout is piped. |
-| `--json '<payload>'` or `--json -` (stdin) | Raw JSON-RPC-style input — bypasses bespoke flags, maps 1:1 to tool schema. |
+| `--json '<payload>'` or `--json -` (stdin) | Raw JSON-RPC-style input - bypasses bespoke flags, maps 1:1 to tool schema. |
 | `--json-file <path>` | Read the same JSON payload from disk. Path-traversal validated. |
 | `--fields "id,name"` | Client-side projection. Shrinks the JSON response to just these dot-paths so big list/get responses don't blow up your context. Supports `items[].id` and `[].id` array projection. |
 | `--sanitize` | Strip known prompt-injection markers from text inputs (`brief`, `prompt`, `instruction`) before dispatching. Reports stripped lines on stderr. Opt-in. |
-| `--image-gen` (`generate` only) | Force AI product image generation. Adds 3 cr (default flux-schnell) or 12 cr (`--image-gen-model gpt-image-2`). Use when prompt mentions a product but no image is attached — prevents hallucinated URLs / CSS-painted placeholders. v0.9.0+. |
+| `--image-gen` (`generate` only) | Force AI product image generation. Adds 3 cr (default flux-schnell) or 12 cr (`--image-gen-model gpt-image-2`). Use when prompt mentions a product but no image is attached - prevents hallucinated URLs / CSS-painted placeholders. v0.9.0+. |
 | `--dry-run` | Validate + preview a mutating call without executing. Works without an API key, except on `ops apply`, where the server answers what the batch would do and writes nothing. |
 | `--poll` | NDJSON status stream until terminal state. On `render status`. |
 | `--expected-revision N` | The revision you read (`projects inspect`). If the project is at another revision the write fails with `REVISION_CONFLICT`, exit 5. On `ops apply`, `node update`, `projects undo`, `projects update` and `scene create`. `ops apply` and `node update` read the current revision when it is absent. |
@@ -121,9 +121,9 @@ Run `framlit help` for the full reference.
 
 For agents loading the CLI as a tool, ship these alongside your harness:
 
-- [`SKILL.md`](./SKILL.md) — invariants and happy-path patterns
-- [`CONTEXT.md`](./CONTEXT.md) — vocabulary, services, security model
-- [`AGENTS.md`](./AGENTS.md) — README-for-AI entry point
+- [`SKILL.md`](./SKILL.md) - invariants and happy-path patterns
+- [`CONTEXT.md`](./CONTEXT.md) - vocabulary, services, security model
+- [`AGENTS.md`](./AGENTS.md) - README-for-AI entry point
 
 The MCP server can be subset to keep tool count small:
 
@@ -194,7 +194,7 @@ Results carry `structuredContent`: the tool's data when it is an object, or `{ "
 Errors answer `isError` with text that carries the error code and its details.
 
 > **Back-compat note:** This package was renamed `framlit-mcp` → `framlit` in
-> v0.5.0. Existing configs invoking `npx framlit-mcp` keep working — the
+> v0.5.0. Existing configs invoking `npx framlit-mcp` keep working - the
 > `framlit` package still ships the `framlit-mcp` binary as an alias.
 
 ## Tools
@@ -231,7 +231,7 @@ All 25 tools below are available as both CLI commands and MCP tools.
 
 ## Pricing
 
-CLI and MCP use the same credit system as the Framlit web app — see
+CLI and MCP use the same credit system as the Framlit web app - see
 [framlit.app/docs/pricing](https://framlit.app/docs/pricing) for current limits and
 prices. Free plan videos include a watermark; Editor Pro and Studio don't.
 
