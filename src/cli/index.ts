@@ -42,7 +42,7 @@ import { TOOL_REGISTRY, getToolByName, zodToJsonSchema } from '../core/registry.
 import * as handlers from '../core/handlers.js';
 import { detectOutputMode, formatOutput, formatError, writeNdjsonLine, setOutputDefaults } from './output.js';
 import { EXIT, exitCodeForError } from './exit-codes.js';
-import { describeError } from '../api/errors.js';
+import { FramlitApiError, describeError } from '../api/errors.js';
 import {
   ValidationError,
   parseNonNegativeInt,
@@ -164,9 +164,9 @@ Negative numbers need the = form: --x=-10
 EXIT CODES
   0  Success
   1  General error
-  2  Invalid arguments / validation error
+  2  Invalid arguments / validation error (nothing was sent)
   3  Authentication required (missing API key)
-  4  API error (server-side failure)
+  4  API error (any error the server answered)
   5  Revision conflict (re-read and retry)
 
 EXAMPLES
@@ -698,7 +698,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     // Classified by the typed error's status and code, never by message text.
     const { code, message, details } = describeError(error);
     console.error(formatError(message, mode, code, details));
-    process.exit(exitCodeForError(code));
+    process.exit(exitCodeForError(code, error instanceof FramlitApiError && error.status > 0));
   }
 }
 

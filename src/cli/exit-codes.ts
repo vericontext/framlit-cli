@@ -34,16 +34,19 @@ export type ErrorCode =
 
 /**
  * Map error code to exit code.
+ *
+ * Exit 2 promises that the input was refused before any request, so a code
+ * the server answered (`fromServer`, for example its VALIDATION_ERROR) exits
+ * 4 like every other API error, still reported under its own code.
  */
-export function exitCodeForError(code: ErrorCode): ExitCode {
+export function exitCodeForError(code: ErrorCode, fromServer = false): ExitCode {
   switch (code) {
     case 'INVALID_ARGUMENT':
     case 'VALIDATION_ERROR':
-      return EXIT.INVALID_ARGS;
+    case 'UNKNOWN_COMMAND':
+      return fromServer ? EXIT.API_ERROR : EXIT.INVALID_ARGS;
     case 'AUTH_REQUIRED':
       return EXIT.AUTH_REQUIRED;
-    case 'UNKNOWN_COMMAND':
-      return EXIT.INVALID_ARGS;
     case 'REVISION_CONFLICT':
       return EXIT.REVISION_CONFLICT;
     default:

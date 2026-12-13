@@ -152,6 +152,7 @@ Error codes (`error.code`) you should expect:
 | `NOT_FOUND`, `RATE_LIMITED`, `INSUFFICIENT_CREDITS`, `API_ERROR` | 4 | Missing resource, too many requests, out of credits, network or server failure |
 
 Any other server code is passed through unchanged with exit 4.
+A `VALIDATION_ERROR` the server answers (for example a still frame past the end) also exits 4: exit 2 always means nothing was sent.
 
 ## Costs (credits)
 
@@ -188,7 +189,7 @@ src/
     validation.ts         validateResourceId, validateSafePath, etc.
     exit-codes.ts         EXIT.* constants + exitCodeForError
   mcp/server.ts           MCP stdio server (createMcpServer, resolveApiKey, startMcpServer)
-tests/                    Vitest - 195 tests, 9 files
+tests/                    Vitest - 196 tests, 9 files
 ```
 
 Adding a new tool:
@@ -218,7 +219,7 @@ A failed call answers `isError` with text that carries the error code and detail
 ## Verify before commit
 
 ```bash
-npm run build && npm test          # tsc + 195 vitest tests in 9 files must pass
+npm run build && npm test          # tsc + 196 vitest tests in 9 files must pass
 npm run lint                       # eslint
 ```
 
