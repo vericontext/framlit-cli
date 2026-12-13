@@ -63,7 +63,8 @@ export interface GenerateCodeResult {
 export interface PreviewResult {
   previewId: string;
   previewUrl: string;
-  expiresAt: string;
+  /** When the preview URL stops working, when the server states it. */
+  expiresAt?: string;
 }
 
 export interface UploadAssetResult {

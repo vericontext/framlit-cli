@@ -30,7 +30,8 @@ export interface ToolEntry {
     | 'preview'
     | 'narration'
     | 'brand'
-    | 'scene';
+    | 'scene'
+    | 'edit';
 }
 
 // ---------------------------------------------------------------------------
@@ -128,6 +129,84 @@ Full schema: https://framlit.app/schemas/framlit-scene.v1.json`,
     category: 'scene',
   },
 
+  // Typed operations (edit): read, dry run, apply, re-read on conflict
+  {
+    name: 'framlit_get_document',
+    description: `Read a project as a document at its current revision: canvas, nodes (with the operations each accepts and its locks), motion tracks, texts by path, and assets. No credits.
+
+Start every edit here. The answer's revision is the expectedRevision that framlit_apply_operations needs. Use framlit_list_nodes for a shorter view without code.`,
+    schema: schemas.getDocumentSchema,
+    handler: (c, a) => handlers.handleGetDocument(c, a as z.infer<typeof schemas.getDocumentSchema>),
+    credits: 0,
+    category: 'edit',
+  },
+  {
+    name: 'framlit_list_nodes',
+    description: `List a project's nodes at its current revision: id, kind, name, frame range, the operations each accepts (capabilities), and its locks (locked, canMove, canResize). Never includes code. No credits.
+
+Use it to pick operation targets. The answer's revision is the expectedRevision for framlit_apply_operations.`,
+    schema: schemas.listNodesSchema,
+    handler: (c, a) => handlers.handleListNodes(c, a as z.infer<typeof schemas.listNodesSchema>),
+    credits: 0,
+    category: 'edit',
+  },
+  {
+    name: 'framlit_apply_operations',
+    description: `Apply a batch of typed operations (1 to 100, in order, all or nothing) to a project. No credits.
+
+The loop:
+1. Read the project with framlit_get_document (or framlit_list_nodes) and take its revision.
+2. Call framlit_apply_operations with dryRun: true and expectedRevision set to that revision. The answer describes what would change and writes nothing.
+3. Call it again without dryRun, with the same expectedRevision, to write the batch. The project moves to revisionAfter.
+4. If the answer is REVISION_CONFLICT, someone else changed the project: details.currentRevision is the revision it is at. Read it again with framlit_get_document, rebuild the operations for what you see, and retry with the current revision. Never resend the old batch blindly.
+
+Operations ("op"): update_node, set_frame_range, set_text, add_keyframe, update_keyframe, remove_keyframe, shift_track, retime_track, replace_composition, set_canvas. Only send an op a node lists in its capabilities; locked nodes accept none. framlit_undo_operations reverts the newest batch.`,
+    schema: schemas.applyOperationsSchema,
+    handler: (c, a) =>
+      handlers.handleApplyOperations(c, a as z.infer<typeof schemas.applyOperationsSchema>, 'framlit-mcp'),
+    credits: 0,
+    category: 'edit',
+  },
+  {
+    name: 'framlit_validate_project',
+    description: `Check a project's stored code against the document rules and Framlit's code checks. Answers the revision, valid, and the issues found. Writes nothing. No credits.`,
+    schema: schemas.validateProjectSchema,
+    handler: (c, a) => handlers.handleValidateProject(c, a as z.infer<typeof schemas.validateProjectSchema>),
+    credits: 0,
+    category: 'edit',
+  },
+  {
+    name: 'framlit_render_still',
+    description: `Render up to four frames of a project's stored code as still images and answer a public URL per frame. Use it to look at the result of an edit without rendering the whole video.
+
+No credits are charged, but each still costs a render on Framlit's side: ask only for the frames you need (at most four, each below the canvas durationInFrames). Free plans get a watermark on the stills.`,
+    schema: schemas.renderStillSchema,
+    handler: (c, a) => handlers.handleRenderStill(c, a as z.infer<typeof schemas.renderStillSchema>),
+    credits: 0,
+    category: 'edit',
+  },
+  {
+    name: 'framlit_get_history',
+    description: `List the batches applied to a project, newest first: revisionBefore, revisionAfter, who applied it (human or agent), a description, and a summary of each operation (never code). No credits.
+
+Page with limit (1 to 100, default 20) and offset.`,
+    schema: schemas.getHistorySchema,
+    handler: (c, a) => handlers.handleGetHistory(c, a as z.infer<typeof schemas.getHistorySchema>),
+    credits: 0,
+    category: 'edit',
+  },
+  {
+    name: 'framlit_undo_operations',
+    description: `Undo the newest batch of a project by applying its inverse as a new batch (the revision goes up, history keeps both). No credits.
+
+Pass expectedRevision (from framlit_get_document) to undo only if nobody changed the project since you read it; on REVISION_CONFLICT read it again. NOTHING_TO_UNDO means there is no batch to revert.`,
+    schema: schemas.undoOperationsSchema,
+    handler: (c, a) =>
+      handlers.handleUndoOperations(c, a as z.infer<typeof schemas.undoOperationsSchema>, 'framlit-mcp'),
+    credits: 0,
+    category: 'edit',
+  },
+
   // Rendering
   {
     name: 'framlit_render_video',
@@ -176,7 +255,7 @@ Templates can be used as starting points for your videos.`,
     description: `Create a temporary preview URL for Remotion code.
 The preview URL can be opened in a browser to see the video.
 
-Preview URLs expire after 24 hours. No credits are consumed.`,
+Preview URLs are temporary; the answer states when the URL expires. No credits are consumed.`,
     schema: schemas.previewCodeSchema,
     handler: (c, a) => handlers.handlePreviewCode(c, a as z.infer<typeof schemas.previewCodeSchema>),
     credits: 0,
