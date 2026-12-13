@@ -5,6 +5,8 @@
  * and resource ID injection from untrusted agent input.
  */
 
+import { readFileSync } from 'node:fs';
+
 // Control characters (0x00-0x1F except tab 0x09, newline 0x0A, CR 0x0D)
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
 const CONTROL_CHAR_RE = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
@@ -137,6 +139,20 @@ export function parseFiniteNumber(value: unknown, flag: string): number {
     throw new ValidationError(`${flag} must be a finite number (got ${describeFlagValue(value)})`);
   }
   return parsed;
+}
+
+/**
+ * Read a text input from a file path or from stdin (fd 0). A file that is
+ * missing, a directory or unreadable is an input problem, not an API error,
+ * so it surfaces as a ValidationError (exit 2).
+ */
+export function readInputText(source: string | 0, fieldName: string): string {
+  try {
+    return readFileSync(source, 'utf-8');
+  } catch (error) {
+    const what = source === 0 ? `${fieldName} from stdin` : `${fieldName} ${source}`;
+    throw new ValidationError(`could not read ${what}: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 function describeFlagValue(value: unknown): string {

@@ -188,7 +188,7 @@ src/
     validation.ts         validateResourceId, validateSafePath, etc.
     exit-codes.ts         EXIT.* constants + exitCodeForError
   mcp/server.ts           MCP stdio server (createMcpServer, resolveApiKey, startMcpServer)
-tests/                    Vitest - 192 tests, 9 files
+tests/                    Vitest - 195 tests, 9 files
 ```
 
 Adding a new tool:
@@ -218,7 +218,7 @@ A failed call answers `isError` with text that carries the error code and detail
 ## Verify before commit
 
 ```bash
-npm run build && npm test          # tsc + 192 vitest tests in 9 files must pass
+npm run build && npm test          # tsc + 195 vitest tests in 9 files must pass
 npm run lint                       # eslint
 ```
 
