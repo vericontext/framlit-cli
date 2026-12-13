@@ -9,12 +9,11 @@
  * Schema: https://framlit.app/schemas/framlit-scene.v1.json
  */
 
-import { readFileSync } from 'node:fs';
 import { FramlitClient } from '../../api/client.js';
 import * as handlers from '../../core/handlers.js';
 import { detectOutputMode, formatOutput, formatError } from '../output.js';
 import { EXIT } from '../exit-codes.js';
-import { parseNonNegativeInt, validateResourceId, validateSafePath, validateTextInput } from '../validation.js';
+import { parseNonNegativeInt, readInputText, validateResourceId, validateSafePath, validateTextInput } from '../validation.js';
 
 function exitInvalidArg(message: string, output?: string): never {
   console.error(formatError(message, detectOutputMode(output), 'INVALID_ARGUMENT'));
@@ -36,9 +35,9 @@ export async function cmdScene(
       if (options.file) {
         const file = String(options.file);
         validateSafePath(file, '--file');
-        scene = readFileSync(file, 'utf-8');
+        scene = readInputText(file, '--file');
       } else if (options.json) {
-        scene = options.json === '-' ? readFileSync(0, 'utf-8') : String(options.json);
+        scene = options.json === '-' ? readInputText(0, '--json -') : String(options.json);
       } else {
         exitInvalidArg("Pass --file <scene.json>, --json '<scene>', or --json - (stdin)", outputFlag);
       }

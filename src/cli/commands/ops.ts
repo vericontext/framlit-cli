@@ -10,14 +10,13 @@
  * Without --expected-revision the project's current revision is read first.
  */
 
-import { readFileSync } from 'node:fs';
 import { FramlitClient } from '../../api/client.js';
 import type { Operation } from '../../api/client.js';
 import * as handlers from '../../core/handlers.js';
 import { operationsArraySchema } from '../../core/schemas.js';
 import { detectOutputMode, formatOutput, formatError } from '../output.js';
 import { EXIT } from '../exit-codes.js';
-import { ValidationError, parseNonNegativeInt, validateResourceId, validateSafePath } from '../validation.js';
+import { ValidationError, parseNonNegativeInt, readInputText, validateResourceId, validateSafePath } from '../validation.js';
 
 /** How this CLI names itself in a project's history. */
 export const CLI_CLIENT_NAME = 'framlit-cli';
@@ -122,9 +121,9 @@ export async function cmdOps(
       if (options.file) {
         const file = String(options.file);
         validateSafePath(file, '--file');
-        raw = readFileSync(file, 'utf-8');
+        raw = readInputText(file, '--file');
       } else if (typeof options.json === 'string' && options.json !== '') {
-        raw = options.json === '-' ? readFileSync(0, 'utf-8') : options.json;
+        raw = options.json === '-' ? readInputText(0, '--json -') : options.json;
       } else {
         exitInvalidArg("Pass --file <ops.json>, --json '<ops>', or --json - (stdin)", outputFlag);
       }

@@ -243,7 +243,7 @@ npm run dev:cli -- generate "test"        # CLI in watch mode
 npm run dev                               # MCP server in watch mode
 npm run lint
 npm run build
-npm test                                  # 192 tests in 9 files, no network
+npm test                                  # 195 tests in 9 files, no network
 ```
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, build and test on Node 20 for every push and pull request.
