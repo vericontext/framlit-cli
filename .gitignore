@@ -50,3 +50,6 @@ lerna-debug.log*
 # OS
 .DS_Store
 Thumbs.db
+
+# Claude Code local state and run scratch directories
+.claude/
