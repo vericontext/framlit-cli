@@ -110,6 +110,7 @@ terminating when the operation reaches `completed` or `failed`.
 | `INVALID_CODE` | 4 | The changed code fails a check the stored code passes; nothing was written |
 
 Other server codes pass through unchanged with exit 4.
+A `VALIDATION_ERROR` the server answers also exits 4: exit 2 always means nothing was sent.
 
 ## MCP server
 

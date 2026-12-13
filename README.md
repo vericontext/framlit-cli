@@ -150,9 +150,9 @@ Errors go to stderr as JSON when output is JSON, with `details` when the server 
 |---|---|
 | `0` | Success |
 | `1` | General error |
-| `2` | Invalid arguments / validation (`VALIDATION_ERROR`, `INVALID_ARGUMENT`) |
+| `2` | Invalid arguments / validation (`VALIDATION_ERROR`, `INVALID_ARGUMENT`), refused before any request |
 | `3` | Auth required (`AUTH_REQUIRED`) |
-| `4` | API error, including `NOTHING_TO_UNDO`, `UNVERIFIED_CODE`, `UNSUPPORTED_OPERATION`, `INVALID_CODE` and any other server code |
+| `4` | API error, including `NOTHING_TO_UNDO`, `UNVERIFIED_CODE`, `UNSUPPORTED_OPERATION`, `INVALID_CODE` and any other server code, a server-side `VALIDATION_ERROR` included |
 | `5` | Revision conflict (`REVISION_CONFLICT`): read the project again and retry at `details.currentRevision` |
 
 ## Editing loop
@@ -243,7 +243,7 @@ npm run dev:cli -- generate "test"        # CLI in watch mode
 npm run dev                               # MCP server in watch mode
 npm run lint
 npm run build
-npm test                                  # 195 tests in 9 files, no network
+npm test                                  # 196 tests in 9 files, no network
 ```
 
 CI (`.github/workflows/ci.yml`) runs `npm ci`, lint, build and test on Node 20 for every push and pull request.

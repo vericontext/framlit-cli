@@ -227,7 +227,7 @@ Common error codes you should expect to handle:
 
 | Code | Meaning | What to do |
 |---|---|---|
-| `VALIDATION_ERROR` (exit 2) | Bad input — wrong type, traversal, control char, ID format | Re-read schema, fix payload |
+| `VALIDATION_ERROR` (exit 2) | Bad input caught before any request: wrong type, traversal, control char, ID format (the same code from the server exits 4) | Re-read schema, fix payload |
 | `INVALID_ARGUMENT` (exit 2) | Missing required arg, bad enum | Same |
 | `AUTH_REQUIRED` (exit 3) | No key / expired session | Ask user to set `FRAMLIT_API_KEY` or `framlit login` (the MCP server reads both) |
 | `INSUFFICIENT_CREDITS` (exit 4) | Out of credits | Don't retry — point user at upgrade |

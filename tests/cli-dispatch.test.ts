@@ -474,6 +474,8 @@ describe('error mapping', () => {
     ['UNSUPPORTED_OPERATION', 422, opsArgs],
     ['INVALID_CODE', 422, opsArgs],
     ['SOMETHING_NEW', 400, opsArgs],
+    // A server-side refusal is an API error: exit 2 means refused before any request.
+    ['VALIDATION_ERROR', 400, ['still', P, '--frames', '0']],
   ];
 
   for (const [code, status, argv] of passedThrough) {
