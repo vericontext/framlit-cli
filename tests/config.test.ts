@@ -29,8 +29,8 @@ describe('cli/config', () => {
   it('saveConfig writes 0600-mode file and loadConfig round-trips', async () => {
     const { saveConfig, loadConfig, getConfigPath } = await import('../src/cli/config');
     const input = {
-      api_key: 'fml_abcdef0123456789',
-      key_prefix: 'fml_abcd',
+      api_key: 'fml_dummy_test_key',
+      key_prefix: 'fml_dumm',
       user_email: 'test@framlit.app',
       created_at: '2026-04-19T00:00:00.000Z',
     };
@@ -40,7 +40,7 @@ describe('cli/config', () => {
     // 0600 = rw-------
     const mode = statSync(path).mode & 0o777;
     expect(mode).toBe(0o600);
-    expect(readFileSync(path, 'utf-8')).toContain('"fml_abcdef0123456789"');
+    expect(readFileSync(path, 'utf-8')).toContain('"fml_dummy_test_key"');
     expect(loadConfig()).toEqual(input);
   });
 
