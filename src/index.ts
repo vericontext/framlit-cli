@@ -4,4 +4,9 @@
  * Delegates to the MCP server.
  */
 
-import './mcp/server.js';
+import { startMcpServer } from './mcp/server.js';
+
+startMcpServer().catch((error) => {
+  console.error('Fatal error:', error);
+  process.exit(1);
+});
